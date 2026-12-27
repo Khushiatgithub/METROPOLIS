@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Experiments } from "./Experiments";
-import { api, Live, type Controls, type Status } from "./live";
+import { backend } from "#backend";
+import type { Controls, LiveView, Status } from "./backend/types";
 import { COLOURS, Scene } from "./scene";
 import type { City, Frame, Result, Signals, Summary } from "./types";
 
@@ -13,7 +14,7 @@ export function App() {
   useEffect(() => {
     // Street names are drawn into the model, so their font has to be ready first.
     const font = document.fonts.load("600 34px Overpass").catch(() => {});
-    Promise.all([api<City>("city"), font]).then(([c]) => setCity(c), (e: Error) => setError(e.message));
+    Promise.all([backend.city(), font]).then(([c]) => setCity(c), (e: Error) => setError(e.message));
   }, []);
   if (error) return <p className="loading" role="alert">{error}</p>;
   if (!city) return <p className="loading">Building the city…</p>;
@@ -23,7 +24,7 @@ export function App() {
 function Metropolis({ city }: { city: City }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene | null>(null);
-  const live = useRef<Live | null>(null);
+  const live = useRef<LiveView | null>(null);
   const [controls, setControls] = useState<Controls>({ closed: new Set(), signals: "fixed", demand: 12000, speed: 4 });
   const [status, setStatus] = useState<Status>("connecting");
   const [stats, setStats] = useState<Frame | null>(null);
@@ -40,7 +41,7 @@ function Metropolis({ city }: { city: City }) {
     drawing.onPick = setPicked;
     drawing.onHover = (road, x, y) => setHover(road === null ? null : { road, x, y });
     let shown = 0;
-    const connection = new Live(controls, (frame) => {
+    const connection = backend.live(controls, (frame) => {
       drawing.receive(frame);
       if (performance.now() - shown > 500) {
         shown = performance.now();
@@ -48,7 +49,7 @@ function Metropolis({ city }: { city: City }) {
       }
     }, setStatus);
     live.current = connection;
-    api<Summary[]>("experiments").then(setSaved, () => {});
+    backend.list().then(setSaved, () => {});
     return () => {
       connection.stop();
       drawing.dispose();
@@ -147,13 +148,14 @@ function Metropolis({ city }: { city: City }) {
       </aside>
 
       <Legend view={view} canCompare={!!result} setView={setView} />
-      <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></footer>
+      <footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. <a href="https://github.com/Khushiatgithub/METROPOLIS">Source code</a></footer>
     </main>
   );
 }
 
 function Now({ status, stats, speed, onSpeed }: { status: Status; stats: Frame | null; speed: number; onSpeed: (s: number) => void }) {
-  const problem = { lost: "Lost the connection to the server. Trying again…", full: "Too many live views are open. Close another tab." };
+  const problem = { lost: import.meta.env.MODE === "demo" ? "The simulation stopped. Reload the page to start it again."
+    : "Lost the connection to the server. Trying again…", full: "Too many live views are open. Close another tab." };
   return (
     <section className="now" aria-label="Current traffic">
       {status === "lost" || status === "full" ? <p role="alert">{problem[status]}</p> : !stats ? <p>Filling the streets…</p> : (

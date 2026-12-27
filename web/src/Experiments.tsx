@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type Controls } from "./live";
+import { backend } from "#backend";
+import type { Controls } from "./backend/types";
 import type { Result, Summary } from "./types";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 
 export function Experiments({ controls, names, saved, setSaved, result, show }: Props) {
   const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const nothing = controls.closed.size === 0 && controls.signals === "fixed";
 
@@ -22,20 +24,20 @@ export function Experiments({ controls, names, saved, setSaved, result, show }: 
   };
   const run = () => attempt(async () => {
     setRunning(true);
+    setProgress(0);
     try {
-      const r = await api<Result>("experiments", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: title(names, controls), closed: [...controls.closed], demand: controls.demand, signals: controls.signals }),
-      });
+      const r = await backend.run({
+        name: title(names, controls), closed: [...controls.closed], demand: controls.demand, signals: controls.signals,
+      }, setProgress);
       show(r);
       setSaved([r, ...saved]);
     } finally {
       setRunning(false);
     }
   });
-  const open = (id: number) => attempt(async () => show(await api<Result>(`experiments/${id}`)));
+  const open = (id: number) => attempt(async () => show(await backend.get(id)));
   const remove = (id: number) => attempt(async () => {
-    await api(`experiments/${id}`, { method: "DELETE" });
+    await backend.remove(id);
     setSaved(saved.filter((s) => s.id !== id));
     if (result?.id === id) show(null);
   });
@@ -43,7 +45,7 @@ export function Experiments({ controls, names, saved, setSaved, result, show }: 
   return (
     <>
       <section className="test">
-        <button className="primary" onClick={run} disabled={running || nothing}>{running ? "Simulating both cities…" : "Test this change"}</button>
+        <button className="primary" onClick={run} disabled={running || nothing}>{running ? `Simulating both cities…${progress ? ` ${Math.round(progress * 100)}%` : ""}` : "Test this change"}</button>
         <p className="hint" aria-live="polite">
           {error ? <strong role="alert">{error}</strong> : nothing
             ? "Close a road or switch on adaptive signals, then test it."

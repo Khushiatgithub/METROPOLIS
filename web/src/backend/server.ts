@@ -1,15 +1,14 @@
-import type { Frame, Signals } from "./types";
-
-export interface Controls { closed: Set<number>; signals: Signals; demand: number; speed: number }
-export type Status = "connecting" | "live" | "lost" | "full";
+import type { Frame } from "../types";
+import { LiveView, type Backend, type Controls, type Status } from "./types";
 
 /** One simulation running on the server. Reconnects by itself and restores the controls. */
-export class Live {
+class ServerView extends LiveView {
   private socket?: WebSocket;
   private retry = 0;
   private stopped = false;
 
-  constructor(private controls: Controls, private onFrame: (f: Frame) => void, private onStatus: (s: Status) => void) {
+  constructor(controls: Controls, private onFrame: (f: Frame) => void, private onStatus: (s: Status) => void) {
+    super(controls);
     this.connect();
   }
 
@@ -17,13 +16,7 @@ export class Live {
     this.onStatus("connecting");
     const scheme = location.protocol === "https:" ? "wss" : "ws";
     const socket = (this.socket = new WebSocket(`${scheme}://${location.host}/api/live?demand=${this.controls.demand}`));
-    socket.onopen = () => {
-      const { closed, signals, speed, demand } = this.controls;
-      if (closed.size) this.send("close", [...closed]);
-      this.send("signals", signals);
-      this.send("speed", speed);
-      this.send("demand", demand);
-    };
+    socket.onopen = () => this.sendAll();
     socket.onmessage = (e) => {
       this.onStatus("live");
       this.onFrame(JSON.parse(e.data));
@@ -35,20 +28,8 @@ export class Live {
     };
   }
 
-  private send(what: string, value: unknown) {
+  protected send(what: string, value: string | number | number[]) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ do: what, value }));
-  }
-
-  update(next: Controls) {
-    const old = this.controls;
-    this.controls = next;
-    const shut = [...next.closed].filter((e) => !old.closed.has(e));
-    const opened = [...old.closed].filter((e) => !next.closed.has(e));
-    if (shut.length) this.send("close", shut);
-    if (opened.length) this.send("open", opened);
-    if (next.signals !== old.signals) this.send("signals", next.signals);
-    if (next.speed !== old.speed) this.send("speed", next.speed);
-    if (next.demand !== old.demand) this.send("demand", next.demand);
   }
 
   stop() {
@@ -58,7 +39,7 @@ export class Live {
   }
 }
 
-export async function api<T>(path: string, options?: RequestInit): Promise<T> {
+async function api<T>(path: string, options?: RequestInit): Promise<T> {
   let reply: Response;
   try {
     reply = await fetch(`/api/${path}`, options);
@@ -71,3 +52,14 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   }
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
+
+export const backend: Backend = {
+  city: () => api("city"),
+  live: (controls, onFrame, onStatus) => new ServerView(controls, onFrame, onStatus),
+  list: () => api("experiments"),
+  get: (id) => api(`experiments/${id}`),
+  run: (request) => api("experiments", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
+  }),
+  remove: (id) => api(`experiments/${id}`, { method: "DELETE" }),
+};

@@ -3,6 +3,9 @@
 A digital twin of central New Delhi. It simulates every car on the real streets around Connaught
 Place, in 3D, and answers one question: **what happens if we close this road?**
 
+**[Try it in your browser](https://khushiatgithub.github.io/METROPOLIS/)**. Nothing to install: the C++ engine runs on your own
+device as WebAssembly.
+
 ![Closing one block of Outer Circle at rush hour](docs/closure.jpg)
 
 *One block of Outer Circle closed at rush hour. Red roads gained traffic, blue roads lost it.*
@@ -33,10 +36,11 @@ Open http://localhost:8000. The engine is compiled the first time.
 
 | Command | What it does |
 |---|---|
-| `python -m pytest` | 19 tests, about 25 s |
+| `python -m pytest` | 23 tests, about 30 s (three need the WebAssembly build) |
 | `python benchmark.py` | reproduce the table below, a few minutes |
 | `python tune_signals.py` | search again for the best fixed timings |
 | `python build_city.py --download` | rebuild from the latest OpenStreetMap data |
+| `python build_wasm.py`, then `npm run demo` in `web` | build the online demo (needs Emscripten) |
 
 ## How it works
 
@@ -44,6 +48,7 @@ Open http://localhost:8000. The engine is compiled the first time.
 OpenStreetMap -> build_city.py -> network -> C++ engine -> FastAPI -> WebSocket -> React + Three.js
                                                               |
                                                            SQLite (experiments)
+Online demo:   network -> the same C++ engine as WebAssembly, in web workers -> React + Three.js
 ```
 
 | Part | File |
@@ -54,6 +59,7 @@ OpenStreetMap -> build_city.py -> network -> C++ engine -> FastAPI -> WebSocket 
 | SQL schema and street ranking | `server/store.py` |
 | API and live streaming | `server/app.py` |
 | 3D model | `web/src/scene.ts` |
+| Server and in-browser backends behind one interface | `web/src/backend/` |
 
 The A* estimate is the exact empty-road time to each destination. Traffic and closures only add to it,
 so routes stay optimal while far fewer roads are searched.
@@ -74,6 +80,9 @@ well-tuned ones, and at rush hour and above not on every seed. "Tuned" means the
 lengths at 20,000 trips per hour, with green time shared by traffic.
 
 The engine ran 734 times faster than real time at rush hour, with up to 1,680 cars, on one laptop core.
+
+The browser and native builds of the engine give the same time for every single trip; a test checks this
+on x86 machines.
 
 Checks on the model itself: a queue discharges at 1,851 cars per lane per hour (about 1,900 is typical of
 real roads), and a rush hour checked at every step has no overlapping cars, no red lights run and no

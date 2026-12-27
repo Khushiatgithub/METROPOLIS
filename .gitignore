@@ -1,5 +1,8 @@
 node_modules/
 web/dist/
+web/demo/
+web/src/wasm/engine.js
+web/src/wasm/engine.wasm
 engine/engine
 engine/check
 *.exe
