@@ -1,0 +1,89 @@
+:root {
+  --ink: #16242b; --soft: #4b5b62; --plaster: #f3f5f1; --line: #c5cfca; --sign: #00593f; --barrier: #f5b800;
+  --more: #a82417; --less: #0b5cad;
+  font: 400 15px/1.45 Overpass, sans-serif; color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #dfe6e2; }
+main { position: relative; height: 100dvh; overflow: hidden; }
+.city { position: absolute; inset: 0 0 0 340px; touch-action: none; }
+.city canvas { display: block; }
+.loading { display: grid; place-content: center; height: 100dvh; margin: 0; padding: 24px; font-size: 19px; }
+
+aside { position: absolute; inset: 0 auto 0 0; width: 340px; padding: 26px 24px; overflow-y: auto; background: var(--plaster); border-right: 1px solid var(--line); }
+aside > * + * { margin-top: 24px; }
+h1 { margin: 0 0 6px; font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+header p { margin: 0; color: var(--soft); }
+h2, legend, caption { margin: 0 0 8px; padding: 0; font-size: 15px; font-weight: 600; text-align: left; }
+fieldset { min-width: 0; margin-inline: 0; margin-bottom: 0; padding: 0; border: 0; }
+.hint { margin: 8px 0 0; color: var(--soft); font-size: 14px; }
+.hint strong { color: var(--more); font-weight: 600; }
+fieldset .hint { margin-top: 0; }
+
+.now dl { margin: 0 0 14px; }
+.now dl div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.now dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.choice { display: flex; gap: 2px; padding: 3px; background: #dde4e0; border-radius: 7px; }
+.choice label { flex: 1; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice span { display: block; padding: 6px 4px 4px; border-radius: 5px; text-align: center; white-space: nowrap; font-size: 14px; }
+.choice input:checked + span { background: var(--ink); color: #fff; font-weight: 600; }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+.primary { width: 100%; padding: 13px 16px 10px; border: 0; border-radius: 7px; background: var(--barrier); font-weight: 600; font-size: 17px; }
+.primary:hover:not(:disabled) { background: #ffc91f; }
+.primary:disabled { background: #dde4e0; color: var(--soft); cursor: not-allowed; }
+.link { padding: 2px 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #93a29b; }
+.link:hover { text-decoration-color: currentColor; }
+:focus-visible, .choice input:focus-visible + span { outline: 3px solid var(--sign); outline-offset: 2px; }
+
+ul { margin: 0; padding: 0; list-style: none; }
+.closed li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0 5px 12px; border-left: 5px solid var(--barrier); }
+.closed li + li { margin-top: 4px; }
+.past li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.past li[aria-current] .link:first-child { font-weight: 600; }
+.past span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.outcome h2 { font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
+.outcome p { margin: 0 0 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead th { padding: 0 0 4px; color: var(--soft); font-weight: 400; text-align: left; }
+thead .number { text-align: right; }
+tbody th { width: 46%; padding: 5px 8px 5px 0; font-weight: 400; text-align: left; }
+tbody td { padding: 5px 0; }
+tbody td > * { display: inline-block; vertical-align: middle; }
+tbody span { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+.bar { position: relative; width: calc(100% - 50px); height: 12px; background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
+.bar i { position: absolute; top: 1px; bottom: 1px; }
+.bar.more i { left: 50%; background: var(--more); border-radius: 0 3px 3px 0; }
+.bar.less i { right: 50%; background: var(--less); border-radius: 3px 0 0 3px; }
+
+/* The selected road, as a Delhi street sign. */
+.sign { position: absolute; top: 24px; left: calc(50% + 170px); translate: -50% 0; width: max-content; max-width: calc(100% - 380px); padding: 18px 22px 16px; border-radius: 10px; background: var(--sign); color: #fff; box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 6px #fff; text-align: center; }
+.sign h2 { margin: 2px 0 12px; font-size: 28px; font-weight: 600; line-height: 1.1; text-align: center; }
+.sign div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sign button { padding: 9px 14px 6px; border: 0; border-radius: 5px; background: #fff; color: var(--sign); font-weight: 600; }
+.sign button:hover { background: #dcefe7; }
+.sign .quiet { background: none; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.sign :focus-visible { outline-color: var(--barrier); }
+
+.tip { position: fixed; z-index: 2; padding: 6px 10px 4px; border-radius: 4px; background: var(--ink); color: #fff; font-size: 14px; pointer-events: none; }
+.tip span { display: block; }
+.legend { position: absolute; right: 24px; bottom: 40px; width: 290px; padding: 12px; border-radius: 8px; background: var(--plaster); font-size: 14px; }
+.legend .choice { margin-bottom: 12px; }
+.ramp { height: 10px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
+.ends { display: flex; justify-content: space-between; margin-top: 6px; }
+footer { position: absolute; right: 24px; bottom: 12px; font-size: 13px; }
+footer a { color: inherit; }
+
+@media (max-width: 760px) {
+  main { height: auto; overflow: visible; }
+  .city { position: relative; inset: auto; height: 58dvh; }
+  aside { position: static; width: auto; border: 0; }
+  .sign { top: 12px; left: 50%; width: calc(100% - 24px); max-width: none; padding: 14px; }
+  .sign h2 { font-size: 22px; }
+  .legend { top: calc(58dvh - 92px); right: 12px; bottom: auto; width: 230px; padding: 8px 10px; }
+  .legend .choice { margin-bottom: 8px; }
+  footer { position: static; padding: 0 24px 24px; }
+}
